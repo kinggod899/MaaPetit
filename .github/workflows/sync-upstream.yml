@@ -1,0 +1,45 @@
+name: Sync from upstream
+
+# 定时把上游 architect9331/MaaPetit 的更新同步到本 fork
+on:
+  schedule:
+    - cron: '17 */6 * * *'   # 每 6 小时一次，错开整点
+  workflow_dispatch:         # 也支持在 Actions 页面手动触发
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-upstream
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout fork
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Add upstream remote
+        run: |
+          git remote add upstream https://github.com/architect9331/MaaPetit.git
+          git fetch upstream --tags
+
+      - name: Sync main with upstream
+        run: |
+          git checkout main
+          if git merge --ff-only upstream/main; then
+            echo "Fast-forwarded main to upstream/main"
+          else
+            echo "Fork diverged; resetting to upstream/main for a faithful mirror"
+            git reset --hard upstream/main
+          fi
+
+      - name: Push to fork
+        run: |
+          git push origin main --force-with-lease
+          git push origin --tags --force
