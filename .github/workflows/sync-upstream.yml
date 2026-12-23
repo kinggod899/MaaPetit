@@ -32,11 +32,21 @@ jobs:
       - name: Sync main with upstream
         run: |
           git checkout main
+          # 先备份本同步脚本，避免硬重置时把自己抹掉
+          cp .github/workflows/sync-upstream.yml /tmp/sync-upstream.yml
           if git merge --ff-only upstream/main; then
             echo "Fast-forwarded main to upstream/main"
           else
             echo "Fork diverged; resetting to upstream/main for a faithful mirror"
             git reset --hard upstream/main
+            mkdir -p .github/workflows
+            cp /tmp/sync-upstream.yml .github/workflows/sync-upstream.yml
+            git add .github/workflows/sync-upstream.yml
+            if ! git diff --cached --quiet; then
+              git -c user.name="github-actions[bot]" \
+                  -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+                  commit -m "chore: restore upstream sync workflow"
+            fi
           fi
 
       - name: Push to fork
